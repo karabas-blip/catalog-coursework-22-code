@@ -1,0 +1,92 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+group = 'ru.coursework'
+version = '0.5.0'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+javafx {
+    version = '25.0.1'
+    modules = ['javafx.controls']
+}
+
+application {
+    applicationName = 'catalog'
+    mainClass = 'ru.coursework.catalog.Launcher'
+    applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
+}
+
+dependencies {
+    implementation platform('org.apache.logging.log4j:log4j-bom:2.26.1')
+    implementation 'org.apache.logging.log4j:log4j-api'
+    runtimeOnly 'org.apache.logging.log4j:log4j-core'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'catalog.logDir', layout.buildDirectory.dir('test-logs').get().asFile.absolutePath
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.memberLevel = org.gradle.external.javadoc.JavadocMemberLevel.PRIVATE
+    // Keep HTML and reference checks for private members without requiring comments on every field.
+    options.addBooleanOption('Xdoclint:all,-missing', true)
+}
+
+// installDist keeps this JAR and its dependencies together in the lib folder.
+// Main-Class is a separate launcher, so java -jar can start JavaFX normally.
+tasks.named('jar', Jar) {
+    inputs.files(configurations.runtimeClasspath)
+    manifest {
+        attributes(
+            'Main-Class': application.mainClass.get(),
+            'Enable-Native-Access': 'ALL-UNNAMED'
+        )
+    }
+    doFirst {
+        manifest.attributes('Class-Path': configurations.runtimeClasspath.files
+            .collect { it.name }.sort().join(' '))
+    }
+}
+
+// Packaging is separate from ordinary builds and uses the same JDK 25 toolchain.
+// The script also works directly after installDist, without starting Gradle again.
+def packagingJava = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(25)
+}
+
+tasks.register('packageMacApp', Exec) {
+    group = 'distribution'
+    description = 'Creates a local macOS arm64 .app with its own Java runtime.'
+    dependsOn tasks.named('installDist')
+    doFirst {
+        commandLine 'bash', layout.projectDirectory.file('scripts/package-macos.sh').asFile.absolutePath,
+                project.version.toString(), packagingJava.get().metadata.installationPath.asFile.absolutePath
+    }
+}

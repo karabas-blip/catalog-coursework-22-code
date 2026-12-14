@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration>
+    <Properties>
+        <Property name="catalogLogDir">${sys:catalog.logDir:-${sys:user.home}/Library/Logs/Catalog}</Property>
+        <Property name="logPattern">%d{yyyy-MM-dd HH:mm:ss.SSS} %-5p [%t] %c{1} - %enc{%msg}{CRLF}%n%throwable</Property>
+    </Properties>
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout charset="UTF-8" pattern="${logPattern}"/>
+        </Console>
+        <RollingFile name="File"
+                     fileName="${catalogLogDir}/catalog.log"
+                     filePattern="${catalogLogDir}/catalog-%i.log.gz">
+            <PatternLayout charset="UTF-8" pattern="${logPattern}"/>
+            <Policies>
+                <SizeBasedTriggeringPolicy size="2 MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="3"/>
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <Root level="INFO">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Root>
+    </Loggers>
+</Configuration>
